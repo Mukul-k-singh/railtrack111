@@ -1,0 +1,254 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  name          String
+  password      String
+  role          String
+  verified      Boolean
+  disabled      Boolean
+  refresh       String?
+  token         String?
+  expires       DateTime?
+  version       Int
+  passengers    Passenger[]
+  bookings      Booking[]
+  notifications Notification[]
+  auditLogs     AuditLog[]
+}
+
+model Passenger {
+  id         Int    @id @default(autoincrement())
+  userId     Int
+  user       User   @relation(fields: [userId], references: [id])
+  name       String
+  age        Int
+  preference String
+
+  @@index([userId])
+}
+
+model Station {
+  id         Int         @id @default(autoincrement())
+  code       String      @unique
+  name       String
+  lat        Float
+  lng        Float
+  routeStops RouteStop[]
+}
+
+model Train {
+  id        Int        @id @default(autoincrement())
+  number    String     @unique
+  name      String
+  routeId   Int
+  route     Route      @relation(fields: [routeId], references: [id])
+  active    Boolean
+  schedules Schedule[]
+  trainRuns TrainRun[]
+  coachs    Coach[]
+
+  @@index([routeId])
+}
+
+model Route {
+  id         Int         @id @default(autoincrement())
+  name       String      @unique
+  trains     Train[]
+  routeStops RouteStop[]
+}
+
+model RouteStop {
+  id        Int     @id @default(autoincrement())
+  routeId   Int
+  route     Route   @relation(fields: [routeId], references: [id])
+  stationId Int
+  station   Station @relation(fields: [stationId], references: [id])
+  position  Int
+  minutes   Int
+
+  @@unique([routeId, position])
+  @@unique([routeId, stationId])
+  @@index([routeId])
+  @@index([stationId])
+}
+
+model Schedule {
+  id        Int    @id @default(autoincrement())
+  trainId   Int
+  train     Train  @relation(fields: [trainId], references: [id])
+  days      String
+  departure Int
+
+  @@unique([trainId])
+  @@index([trainId])
+}
+
+model TrainRun {
+  id               Int               @id @default(autoincrement())
+  trainId          Int
+  train            Train             @relation(fields: [trainId], references: [id])
+  date             String
+  delay            Int
+  bookings         Booking[]
+  seatReservations SeatReservation[]
+  trainLocations   TrainLocation[]
+
+  @@unique([trainId, date])
+  @@index([trainId])
+}
+
+model Coach {
+  id       Int    @id @default(autoincrement())
+  trainId  Int
+  train    Train  @relation(fields: [trainId], references: [id])
+  code     String
+  category String
+  fare     Int
+  seats    Seat[]
+
+  @@unique([trainId, code])
+  @@index([trainId])
+}
+
+model Seat {
+  id               Int               @id @default(autoincrement())
+  coachId          Int
+  coach            Coach             @relation(fields: [coachId], references: [id])
+  number           Int
+  berth            String
+  seatReservations SeatReservation[]
+
+  @@unique([coachId, number])
+  @@index([coachId])
+}
+
+model Booking {
+  id                Int                @id @default(autoincrement())
+  userId            Int
+  user              User               @relation(fields: [userId], references: [id])
+  runId             Int
+  run               TrainRun           @relation(fields: [runId], references: [id])
+  pnr               String             @unique
+  key               String
+  start             Int
+  end               Int
+  category          String
+  amount            Int
+  status            String
+  until             DateTime
+  created           DateTime           @default(now())
+  bookingPassengers BookingPassenger[]
+  payments          Payment[]
+
+  @@unique([userId, key])
+  @@index([userId])
+  @@index([runId])
+}
+
+model BookingPassenger {
+  id               Int               @id @default(autoincrement())
+  bookingId        Int
+  booking          Booking           @relation(fields: [bookingId], references: [id])
+  name             String
+  age              Int
+  preference       String
+  status           String
+  seatReservations SeatReservation[]
+  waitingLists     WaitingList[]
+
+  @@index([bookingId])
+}
+
+model SeatReservation {
+  id          Int              @id @default(autoincrement())
+  passengerId Int
+  passenger   BookingPassenger @relation(fields: [passengerId], references: [id])
+  runId       Int
+  run         TrainRun         @relation(fields: [runId], references: [id])
+  seatId      Int
+  seat        Seat             @relation(fields: [seatId], references: [id])
+  segment     Int
+
+  @@unique([seatId, runId, segment])
+  @@index([passengerId])
+  @@index([runId])
+  @@index([seatId])
+}
+
+model Payment {
+  id        Int      @id @default(autoincrement())
+  bookingId Int
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+  provider  String
+  orderId   String   @unique
+  receipt   String?
+  status    String
+  amount    Int
+  created   DateTime @default(now())
+  refunds   Refund[]
+
+  @@unique([bookingId])
+  @@index([bookingId])
+}
+
+model Refund {
+  id        Int      @id @default(autoincrement())
+  paymentId Int
+  payment   Payment  @relation(fields: [paymentId], references: [id])
+  amount    Int
+  created   DateTime @default(now())
+
+  @@unique([paymentId])
+  @@index([paymentId])
+}
+
+model WaitingList {
+  id          Int              @id @default(autoincrement())
+  passengerId Int
+  passenger   BookingPassenger @relation(fields: [passengerId], references: [id])
+  created     DateTime         @default(now())
+
+  @@unique([passengerId])
+  @@index([passengerId])
+}
+
+model TrainLocation {
+  id      Int      @id @default(autoincrement())
+  runId   Int
+  run     TrainRun @relation(fields: [runId], references: [id])
+  lat     Float
+  lng     Float
+  updated DateTime
+
+  @@unique([runId])
+  @@index([runId])
+}
+
+model Notification {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id])
+  message String
+  created DateTime @default(now())
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id      Int      @id @default(autoincrement())
+  userId  Int
+  user    User     @relation(fields: [userId], references: [id])
+  action  String
+  created DateTime @default(now())
+
+  @@index([userId])
+}
