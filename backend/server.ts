@@ -50,7 +50,7 @@ export async function start(port = 4000) {
     10000,
   );
   await new Promise<void>((resolve) =>
-    server.listen(port, "127.0.0.1", resolve),
+    server.listen(port, process.env.API_HOST || "127.0.0.1", resolve),
   );
   return {
     server,
